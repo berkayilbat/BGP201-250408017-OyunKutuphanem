@@ -109,7 +109,15 @@ export default function GameDetailScreen({ route }: GameDetailScreenProps) {
       ) : null}
 
       <View style={styles.heroCard}>
-        <Text style={styles.title}>{game?.name ?? gameName}</Text>
+        <View style={styles.heroHeader}>
+          <Text style={styles.title}>{game?.name ?? gameName}</Text>
+          {game?.metacritic ? (
+            <View style={styles.metacriticBadge}>
+              <Text style={styles.metacriticText}>MC {game.metacritic}</Text>
+            </View>
+          ) : null}
+        </View>
+
         <Text style={styles.meta}>
           {game?.released ? `Çıkış: ${game.released}` : 'Çıkış tarihi yok'}
           {genresText ? ` • ${genresText}` : ''}
@@ -117,8 +125,7 @@ export default function GameDetailScreen({ route }: GameDetailScreenProps) {
 
         {game?.rating !== null && game?.rating !== undefined && game.rating > 0 ? (
           <Text style={styles.rating}>
-            Genel Puan: ★ {game.rating.toFixed(1)}
-            {game.metacritic ? `  •  Metacritic: ${game.metacritic}` : ''}
+            Oyuncu Puanı: ★ {game.rating.toFixed(1)} / 5
           </Text>
         ) : null}
 
@@ -135,7 +142,7 @@ export default function GameDetailScreen({ route }: GameDetailScreenProps) {
       </View>
 
       <View style={styles.summaryCard}>
-        <Text style={styles.sectionTitle}>Oyun Hakkında</Text>
+        <Text style={styles.sectionTitle}>Oyun Bilgileri</Text>
         <Text style={styles.summaryText}>
           {game?.description_raw || 'Bu oyun için açıklama bulunamadı.'}
         </Text>
@@ -161,7 +168,7 @@ const styles = StyleSheet.create({
   },
   coverImage: {
     width: '100%',
-    height: 210,
+    height: 190,
     borderRadius: RADIUS.lg,
     backgroundColor: COLORS.surfaceElevated,
   },
@@ -173,9 +180,27 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     gap: SPACING.sm,
   },
+  heroHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
   title: {
+    flex: 1,
     color: COLORS.textPrimary,
     fontSize: FONT_SIZES.xl,
+    fontWeight: '800',
+  },
+  metacriticBadge: {
+    backgroundColor: COLORS.success,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
+  },
+  metacriticText: {
+    color: COLORS.background,
+    fontSize: FONT_SIZES.sm,
     fontWeight: '800',
   },
   meta: {

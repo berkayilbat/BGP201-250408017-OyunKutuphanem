@@ -12,6 +12,7 @@ import type { GameSummary } from '../types';
 
 export interface GameCardProps {
   game: GameSummary;
+  rank?: number;
   onPress: (game: GameSummary) => void;
 }
 
@@ -22,30 +23,52 @@ function formatReleaseYear(released: string | null): string {
   return released.slice(0, 4);
 }
 
-export function GameCard({ game, onPress }: GameCardProps) {
+export function GameCard({ game, rank, onPress }: GameCardProps) {
   const genreNames = game.genres.map((genre) => genre.name).join(' • ');
   const releaseYear = formatReleaseYear(game.released);
+  const isHighMetacritic = (game.metacritic ?? 0) >= 90;
 
   return (
     <Pressable
       style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
       onPress={() => onPress(game)}
     >
-      {game.background_image ? (
-        <Image
-          source={{ uri: game.background_image }}
-          style={styles.coverImage}
-          resizeMode="cover"
-        />
-      ) : (
-        <View style={styles.imageFallback}>
-          <Ionicons
-            name="game-controller-outline"
-            size={36}
-            color={COLORS.textMuted}
+      <View style={styles.imageWrapper}>
+        {game.background_image ? (
+          <Image
+            source={{ uri: game.background_image }}
+            style={styles.coverImage}
+            resizeMode="cover"
           />
-        </View>
-      )}
+        ) : (
+          <View style={styles.imageFallback}>
+            <Ionicons
+              name="game-controller-outline"
+              size={36}
+              color={COLORS.textMuted}
+            />
+          </View>
+        )}
+
+        {rank !== undefined ? (
+          <View style={styles.rankBadge}>
+            <Text style={styles.rankText}>#{rank}</Text>
+          </View>
+        ) : null}
+
+        {game.metacritic !== null ? (
+          <View
+            style={[
+              styles.metacriticBadge,
+              isHighMetacritic
+                ? styles.metacriticHigh
+                : styles.metacriticMedium,
+            ]}
+          >
+            <Text style={styles.metacriticText}>MC {game.metacritic}</Text>
+          </View>
+        ) : null}
+      </View>
 
       <View style={styles.body}>
         <View style={styles.headerRow}>
@@ -85,17 +108,55 @@ const styles = StyleSheet.create({
   cardPressed: {
     opacity: 0.85,
   },
+  imageWrapper: {
+    position: 'relative',
+  },
   coverImage: {
     width: '100%',
-    height: 170,
+    height: 150,
     backgroundColor: COLORS.surfaceElevated,
   },
   imageFallback: {
     width: '100%',
-    height: 170,
+    height: 150,
     backgroundColor: COLORS.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  rankBadge: {
+    position: 'absolute',
+    top: SPACING.sm,
+    left: SPACING.sm,
+    backgroundColor: COLORS.background,
+    borderColor: COLORS.border,
+    borderWidth: 1,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
+  },
+  rankText: {
+    color: COLORS.textPrimary,
+    fontSize: FONT_SIZES.xs,
+    fontWeight: '800',
+  },
+  metacriticBadge: {
+    position: 'absolute',
+    top: SPACING.sm,
+    right: SPACING.sm,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
+  },
+  metacriticHigh: {
+    backgroundColor: COLORS.success,
+  },
+  metacriticMedium: {
+    backgroundColor: COLORS.warning,
+  },
+  metacriticText: {
+    color: COLORS.background,
+    fontSize: FONT_SIZES.xs,
+    fontWeight: '800',
   },
   body: {
     padding: SPACING.md,

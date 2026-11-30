@@ -4,9 +4,9 @@
 export type LibraryStatus = 'plan_to_play' | 'playing' | 'completed';
 
 /**
- * Aktif veri kaynağı bilgisi (RAWG anahtarı varsa RAWG, yoksa anahtarsız FreeToGame API).
+ * Aktif veri kaynağı bilgisi (RAWG anahtarı varsa RAWG, yoksa anahtarsız Metacritic/CheapShark API).
  */
-export type ApiSource = 'RAWG' | 'FreeToGame';
+export type ApiSource = 'RAWG (Metacritic)' | 'Metacritic Top 100 (Public API)';
 
 export interface AuthUser {
   uid: string;
@@ -67,27 +67,44 @@ export interface RawgGamesResponse {
 }
 
 /**
- * FreeToGame Public REST API (/api/games) yanıt öğesi.
+ * CheapShark Public REST API (/deals) yanıt öğesi (Metacritic puanlı oyunlar).
  */
-export interface FreeToGameItem {
-  id: number;
+export interface CheapSharkDealItem {
+  internalName: string;
   title: string;
-  thumbnail: string;
-  short_description: string;
-  game_url: string;
-  genre: string;
-  platform: string;
-  publisher: string;
-  developer: string;
-  release_date: string;
+  gameID: string;
+  metacriticScore: string;
+  metacriticLink: string | null;
+  steamRatingText: string | null;
+  steamRatingPercent: string;
+  steamRatingCount: string;
+  steamAppID: string | null;
+  releaseDate: number;
+  salePrice: string;
+  normalPrice: string;
+  thumb: string;
 }
 
 /**
- * FreeToGame Public REST API (/api/game?id=...) detay yanıtı.
+ * CheapShark Public REST API (/games?id=...) detay yanıtı.
  */
-export interface FreeToGameDetail extends FreeToGameItem {
-  description: string;
-  status: string;
+export interface CheapSharkGameDetailResponse {
+  info: {
+    title: string;
+    steamAppID: string | null;
+    thumb: string;
+  };
+  cheapestPriceEver?: {
+    price: string;
+    date: number;
+  };
+  deals: Array<{
+    storeID: string;
+    dealID: string;
+    price: string;
+    retailPrice: string;
+    savings: string;
+  }>;
 }
 
 /**

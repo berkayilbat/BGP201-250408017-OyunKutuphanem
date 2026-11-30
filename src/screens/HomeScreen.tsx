@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  FlatList,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -16,7 +16,7 @@ import {
   RADIUS,
   SPACING,
 } from '../constants/theme';
-import { fetchPopularGames, getActiveApiSource } from '../services/api';
+import { fetchTopMetacriticGames, getActiveApiSource } from '../services/api';
 import { GameCard } from '../components/GameCard';
 import { ErrorView, LoadingView } from '../components/StateView';
 import type { GameSummary } from '../types';
@@ -44,7 +44,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
     setErrorMessage(null);
 
     try {
-      const fetchedGames = await fetchPopularGames();
+      const fetchedGames = await fetchTopMetacriticGames(100);
       setGames(fetchedGames);
     } catch (error) {
       const message =
@@ -72,7 +72,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   if (isLoading && games.length === 0) {
     return (
       <View style={styles.container}>
-        <LoadingView message="Popüler oyunlar yükleniyor..." />
+        <LoadingView message="Metacritic Top 100 oyunlar yükleniyor..." />
       </View>
     );
   }
@@ -90,9 +90,13 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   }
 
   return (
-    <ScrollView
+    <FlatList
       style={styles.container}
       contentContainerStyle={styles.content}
+      data={games}
+      keyExtractor={(item) => String(item.id)}
+      initialNumToRender={10}
+      ItemSeparatorComponent={() => <View style={styles.separator} />}
       refreshControl={
         <RefreshControl
           refreshing={isRefreshing}
@@ -101,32 +105,33 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
           colors={[COLORS.primary]}
         />
       }
-    >
-      <Text style={styles.heading}>Oyun Kütüphanem</Text>
-      <Text style={styles.subheading}>
-        Keşfet, listele, puanla ve kişisel oyun yorumlarını arşivle.
-      </Text>
+      ListHeaderComponent={
+        <View style={styles.headerBlock}>
+          <Text style={styles.heading}>Metacritic Top 100</Text>
+          <Text style={styles.subheading}>
+            En yüksek Metacritic puanına sahip 100 oyun, puana göre sıralı.
+          </Text>
 
-      <View style={styles.statusRow}>
-        <View style={styles.statusBadge}>
-          <Text style={styles.statusText}>API: {apiSource}</Text>
-        </View>
-        <View style={styles.statusBadge}>
-          <Text style={styles.statusText}>{games.length} Popüler Oyun</Text>
-        </View>
-      </View>
+          <View style={styles.statusRow}>
+            <View style={styles.statusBadge}>
+              <Text style={styles.statusText}>{apiSource}</Text>
+            </View>
+            <View style={styles.statusBadge}>
+              <Text style={styles.statusText}>{games.length} Oyun</Text>
+            </View>
+          </View>
 
-      {errorMessage ? (
-        <View style={styles.inlineError}>
-          <Text style={styles.inlineErrorText}>{errorMessage}</Text>
+          {errorMessage ? (
+            <View style={styles.inlineError}>
+              <Text style={styles.inlineErrorText}>{errorMessage}</Text>
+            </View>
+          ) : null}
         </View>
-      ) : null}
-
-      <Text style={styles.sectionTitle}>Popüler Oyunlar</Text>
-      {games.map((game) => (
-        <GameCard key={game.id} game={game} onPress={handleOpenDetail} />
-      ))}
-    </ScrollView>
+      }
+      renderItem={({ item, index }) => (
+        <GameCard game={item} rank={index + 1} onPress={handleOpenDetail} />
+      )}
+    />
   );
 }
 
@@ -137,7 +142,10 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: SPACING.md,
-    gap: SPACING.md,
+  },
+  headerBlock: {
+    gap: SPACING.sm,
+    marginBottom: SPACING.md,
   },
   heading: {
     color: COLORS.textPrimary,
@@ -178,10 +186,7 @@ const styles = StyleSheet.create({
     color: COLORS.danger,
     fontSize: FONT_SIZES.xs,
   },
-  sectionTitle: {
-    color: COLORS.textPrimary,
-    fontSize: FONT_SIZES.lg,
-    fontWeight: '700',
-    marginTop: SPACING.xs,
+  separator: {
+    height: SPACING.md,
   },
 });

@@ -1,7 +1,7 @@
 import type {
   ApiSource,
-  FreeToGameDetail,
-  FreeToGameItem,
+  CheapSharkDealItem,
+  CheapSharkGameDetailResponse,
   GameDetail,
   GameSummary,
   RawgGamesResponse,
@@ -9,19 +9,22 @@ import type {
 
 /**
  * Harici REST API servis katmanı (Hafta 10: Asenkron Programlama).
- * - .env içinde EXPO_PUBLIC_RAWG_API_KEY tanımlıysa RAWG API kullanılır.
- * - Anahtar girilmemişse uygulama hatasız çalışabilmesi için anahtar gerektirmeyen
- *   FreeToGame Public REST API (https://www.freetogame.com/api) otomatik devreye girer.
+ * En yüksek Metacritic puanlı 100 oyunu asenkron olarak çeker:
+ * - .env içinde EXPO_PUBLIC_RAWG_API_KEY tanımlıysa RAWG API (ordering=-metacritic) kullanılır.
+ * - Anahtar girilmemişse anahtar gerektirmeyen CheapShark Public REST API üzerinden
+ *   gerçek Metacritic puanlı en yüksek 100 oyun otomatik olarak çekilir.
  */
 
 export const RAWG_BASE_URL =
   process.env.EXPO_PUBLIC_RAWG_BASE_URL || 'https://api.rawg.io/api';
 
-export const FREETOGAME_BASE_URL = 'https://www.freetogame.com/api';
-
+export const CHEAPSHARK_BASE_URL = 'https://www.cheapshark.com/api/1.0';
 export const RAWG_API_KEY = process.env.EXPO_PUBLIC_RAWG_API_KEY || '';
 
-const DEFAULT_PAGE_SIZE = 20;
+const TOP_GAMES_LIMIT = 100;
+const API_USER_AGENT = 'OyunKutuphanem/1.0 (BGP201-Student-Project)';
+
+const gameSummaryCache = new Map<number, GameSummary>();
 
 export function isRawgApiConfigured(): boolean {
   return (
@@ -31,7 +34,9 @@ export function isRawgApiConfigured(): boolean {
 }
 
 export function getActiveApiSource(): ApiSource {
-  return isRawgApiConfigured() ? 'RAWG' : 'FreeToGame';
+  return isRawgApiConfigured()
+    ? 'RAWG (Metacritic)'
+    : 'Metacritic Top 100 (Public API)';
 }
 
 export function buildRawgUrl(
@@ -54,48 +59,50 @@ export function buildRawgUrl(
   return `${RAWG_BASE_URL}${cleanEndpoint}?${searchParams.toString()}`;
 }
 
-function mapFreeToGameToSummary(item: FreeToGameItem): GameSummary {
-  const genreSlug = item.genre.toLowerCase().replace(/\s+/g, '-');
-  const platformSlug = item.platform.toLowerCase().replace(/\s+/g, '-');
+function formatUnixDate(timestampSec: number): string | null {
+  if (!timestampSec || timestampSec <= 0) {
+    return null;
+  }
+  const date = new Date(timestampSec * 1000);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+  return date.toISOString().slice(0, 10);
+}
+
+function mapCheapSharkDealToSummary(item: CheapSharkDealItem): GameSummary {
+  const numericId = Number(item.gameID);
+  const metacritic = Number(item.metacriticScore) || null;
+  const steamPercent = Number(item.steamRatingPercent) || 0;
+  const starRating =
+    steamPercent > 0 ? Number((steamPercent / 20).toFixed(1)) : null;
+
+  const shortDescription =
+    item.steamRatingText && steamPercent > 0
+      ? `Steam: ${item.steamRatingText} (%${steamPercent})`
+      : undefined;
 
   return {
-    id: item.id,
-    slug: item.title.toLowerCase().replace(/\s+/g, '-'),
+    id: numericId,
+    slug: item.internalName.toLowerCase(),
     name: item.title,
-    released: item.release_date || null,
-    background_image: item.thumbnail || null,
-    rating: null,
-    ratings_count: 0,
-    metacritic: null,
-    genres: item.genre ? [{ id: item.id, name: item.genre, slug: genreSlug }] : [],
-    platforms: item.platform
-      ? [
-          {
-            platform: {
-              id: item.id,
-              name: item.platform,
-              slug: platformSlug,
-            },
-          },
-        ]
-      : [],
-    shortDescription: item.short_description,
+    released: formatUnixDate(item.releaseDate),
+    background_image: item.thumb || null,
+    rating: starRating,
+    ratings_count: Number(item.steamRatingCount) || 0,
+    metacritic,
+    genres: [],
+    platforms: [{ platform: { id: 1, name: 'PC (Steam)', slug: 'pc' } }],
+    shortDescription,
   };
 }
 
-function mapFreeToGameToDetail(item: FreeToGameDetail): GameDetail {
-  return {
-    ...mapFreeToGameToSummary(item),
-    description_raw: item.description || item.short_description || '',
-    playtime: 0,
-    website: item.game_url,
-    publisher: item.publisher,
-    developer: item.developer,
-  };
-}
+async function fetchJson<T>(url: string, withUserAgent = false): Promise<T> {
+  const headers: Record<string, string> = withUserAgent
+    ? { 'User-Agent': API_USER_AGENT }
+    : {};
 
-async function fetchJson<T>(url: string): Promise<T> {
-  const response = await fetch(url);
+  const response = await fetch(url, { headers });
 
   if (!response.ok) {
     throw new Error(
@@ -108,26 +115,76 @@ async function fetchJson<T>(url: string): Promise<T> {
 }
 
 /**
- * Ana sayfa için popüler oyun listesini asenkron olarak çeker.
+ * En yüksek Metacritic puanlı ilk 100 oyunu asenkron olarak çeker.
  */
-export async function fetchPopularGames(
-  page = 1,
-  pageSize = DEFAULT_PAGE_SIZE
+export async function fetchTopMetacriticGames(
+  limit = TOP_GAMES_LIMIT
 ): Promise<GameSummary[]> {
   if (isRawgApiConfigured()) {
-    const url = buildRawgUrl('/games', {
-      ordering: '-rating',
-      page,
-      page_size: pageSize,
-    });
-    const data = await fetchJson<RawgGamesResponse>(url);
-    return data.results;
+    const [page1, page2, page3] = await Promise.all([
+      fetchJson<RawgGamesResponse>(
+        buildRawgUrl('/games', {
+          ordering: '-metacritic',
+          metacritic: '80,100',
+          page: 1,
+          page_size: 40,
+        })
+      ),
+      fetchJson<RawgGamesResponse>(
+        buildRawgUrl('/games', {
+          ordering: '-metacritic',
+          metacritic: '80,100',
+          page: 2,
+          page_size: 40,
+        })
+      ),
+      fetchJson<RawgGamesResponse>(
+        buildRawgUrl('/games', {
+          ordering: '-metacritic',
+          metacritic: '80,100',
+          page: 3,
+          page_size: 20,
+        })
+      ),
+    ]);
+
+    const combined = [...page1.results, ...page2.results, ...page3.results].slice(
+      0,
+      limit
+    );
+    combined.forEach((game) => gameSummaryCache.set(game.id, game));
+    return combined;
   }
 
-  const url = `${FREETOGAME_BASE_URL}/games?sort-by=popularity`;
-  const data = await fetchJson<FreeToGameItem[]>(url);
-  const startIndex = (page - 1) * pageSize;
-  return data.slice(startIndex, startIndex + pageSize).map(mapFreeToGameToSummary);
+  const [page0, page1] = await Promise.all([
+    fetchJson<CheapSharkDealItem[]>(
+      `${CHEAPSHARK_BASE_URL}/deals?storeID=1&sortBy=Metacritic&metacritic=80&pageSize=60&pageNumber=0`,
+      true
+    ),
+    fetchJson<CheapSharkDealItem[]>(
+      `${CHEAPSHARK_BASE_URL}/deals?storeID=1&sortBy=Metacritic&metacritic=80&pageSize=60&pageNumber=1`,
+      true
+    ),
+  ]);
+
+  const seenIds = new Set<number>();
+  const uniqueGames: GameSummary[] = [];
+
+  for (const deal of [...page0, ...page1]) {
+    const mapped = mapCheapSharkDealToSummary(deal);
+    if (seenIds.has(mapped.id)) {
+      continue;
+    }
+    seenIds.add(mapped.id);
+    gameSummaryCache.set(mapped.id, mapped);
+    uniqueGames.push(mapped);
+
+    if (uniqueGames.length >= limit) {
+      break;
+    }
+  }
+
+  return uniqueGames;
 }
 
 /**
@@ -139,7 +196,51 @@ export async function fetchGameDetail(gameId: number): Promise<GameDetail> {
     return fetchJson<GameDetail>(url);
   }
 
-  const url = `${FREETOGAME_BASE_URL}/game?id=${gameId}`;
-  const data = await fetchJson<FreeToGameDetail>(url);
-  return mapFreeToGameToDetail(data);
+  const url = `${CHEAPSHARK_BASE_URL}/games?id=${gameId}`;
+  const data = await fetchJson<CheapSharkGameDetailResponse>(url, true);
+  const cached = gameSummaryCache.get(gameId);
+
+  const bestDeal = data.deals[0];
+  const cheapestEver = data.cheapestPriceEver;
+
+  const infoLines: string[] = [];
+  if (cached?.metacritic) {
+    infoLines.push(`Metacritic Puanı: ${cached.metacritic} / 100`);
+  }
+  if (cached?.shortDescription) {
+    infoLines.push(cached.shortDescription);
+  }
+  if (bestDeal) {
+    infoLines.push(
+      `Güncel En İyi Fiyat: $${bestDeal.price} (Liste Fiyatı: $${bestDeal.retailPrice})`
+    );
+  }
+  if (cheapestEver) {
+    const cheapestDate = formatUnixDate(cheapestEver.date);
+    infoLines.push(
+      `Tüm Zamanların En Düşük Fiyatı: $${cheapestEver.price}${
+        cheapestDate ? ` (${cheapestDate})` : ''
+      }`
+    );
+  }
+  infoLines.push(
+    `Mağaza Teklif Sayısı: ${data.deals.length} farklı mağazada listeleniyor.`
+  );
+
+  return {
+    id: gameId,
+    slug: data.info.title.toLowerCase().replace(/\s+/g, '-'),
+    name: data.info.title,
+    released: cached?.released ?? null,
+    background_image: data.info.thumb || cached?.background_image || null,
+    rating: cached?.rating ?? null,
+    ratings_count: cached?.ratings_count ?? 0,
+    metacritic: cached?.metacritic ?? null,
+    genres: cached?.genres ?? [],
+    platforms: cached?.platforms ?? [
+      { platform: { id: 1, name: 'PC (Steam)', slug: 'pc' } },
+    ],
+    description_raw: infoLines.join('\n\n'),
+    playtime: 0,
+  };
 }
