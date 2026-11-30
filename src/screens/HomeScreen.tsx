@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,10 +16,10 @@ import {
   RADIUS,
   SPACING,
 } from '../constants/theme';
-import { PREVIEW_GAMES } from '../constants/mockPreview';
-import { isRawgApiConfigured } from '../services/api';
-import { isFirebaseConfigured } from '../services/firebase';
-import { SprintPlaceholderCard } from '../components/SprintPlaceholderCard';
+import { fetchPopularGames, getActiveApiSource } from '../services/api';
+import { GameCard } from '../components/GameCard';
+import { ErrorView, LoadingView } from '../components/StateView';
+import type { GameSummary } from '../types';
 import type { MainTabParamList, RootStackParamList } from '../navigation/types';
 
 type HomeScreenProps = CompositeScreenProps<
@@ -28,13 +28,79 @@ type HomeScreenProps = CompositeScreenProps<
 >;
 
 export default function HomeScreen({ navigation }: HomeScreenProps) {
-  const rawgReady = isRawgApiConfigured();
-  const firebaseReady = isFirebaseConfigured();
+  const [games, setGames] = useState<GameSummary[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const apiSource = getActiveApiSource();
+
+  const loadGames = useCallback(async (isPullRefresh = false) => {
+    if (isPullRefresh) {
+      setIsRefreshing(true);
+    } else {
+      setIsLoading(true);
+    }
+    setErrorMessage(null);
+
+    try {
+      const fetchedGames = await fetchPopularGames();
+      setGames(fetchedGames);
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Oyunlar alınırken beklenmeyen bir hata oluştu.';
+      setErrorMessage(message);
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadGames();
+  }, [loadGames]);
+
+  const handleOpenDetail = (game: GameSummary) => {
+    navigation.navigate('GameDetail', {
+      gameId: game.id,
+      gameName: game.name,
+    });
+  };
+
+  if (isLoading && games.length === 0) {
+    return (
+      <View style={styles.container}>
+        <LoadingView message="Popüler oyunlar yükleniyor..." />
+      </View>
+    );
+  }
+
+  if (errorMessage && games.length === 0) {
+    return (
+      <View style={styles.container}>
+        <ErrorView
+          title="Oyunlar Yüklenemedi"
+          message={errorMessage}
+          onRetry={() => void loadGames()}
+        />
+      </View>
+    );
+  }
 
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
+      refreshControl={
+        <RefreshControl
+          refreshing={isRefreshing}
+          onRefresh={() => void loadGames(true)}
+          tintColor={COLORS.primary}
+          colors={[COLORS.primary]}
+        />
+      }
     >
       <Text style={styles.heading}>Oyun Kütüphanem</Text>
       <Text style={styles.subheading}>
@@ -43,48 +109,23 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
 
       <View style={styles.statusRow}>
         <View style={styles.statusBadge}>
-          <Text style={styles.statusText}>
-            RAWG API: {rawgReady ? 'Hazır' : '.env Bekliyor'}
-          </Text>
+          <Text style={styles.statusText}>API: {apiSource}</Text>
         </View>
         <View style={styles.statusBadge}>
-          <Text style={styles.statusText}>
-            Firebase: {firebaseReady ? 'Hazır' : '.env Bekliyor'}
-          </Text>
+          <Text style={styles.statusText}>{games.length} Popüler Oyun</Text>
         </View>
       </View>
 
-      <Text style={styles.sectionTitle}>Navigasyon Önizleme Kartları</Text>
-      {PREVIEW_GAMES.map((game) => (
-        <Pressable
-          key={game.id}
-          style={({ pressed }) => [
-            styles.gameCard,
-            pressed && styles.gameCardPressed,
-          ]}
-          onPress={() =>
-            navigation.navigate('GameDetail', {
-              gameId: game.id,
-              gameName: game.name,
-            })
-          }
-        >
-          <View style={styles.cardHeader}>
-            <Text style={styles.gameTitle}>{game.name}</Text>
-            <Text style={styles.rating}>★ {game.rating}</Text>
-          </View>
-          <Text style={styles.meta}>
-            {game.year} • {game.genre}
-          </Text>
-          <Text style={styles.cardHint}>Detay ekranına git →</Text>
-        </Pressable>
-      ))}
+      {errorMessage ? (
+        <View style={styles.inlineError}>
+          <Text style={styles.inlineErrorText}>{errorMessage}</Text>
+        </View>
+      ) : null}
 
-      <SprintPlaceholderCard
-        badge="Hafta 10 Hedefi"
-        title="RAWG REST API Entegrasyonu"
-        description="Hafta 10 atölyesinde bu ekrana RAWG API'den popüler ve yeni çıkan oyunlar asenkron olarak yüklenecektir."
-      />
+      <Text style={styles.sectionTitle}>Popüler Oyunlar</Text>
+      {games.map((game) => (
+        <GameCard key={game.id} game={game} onPress={handleOpenDetail} />
+      ))}
     </ScrollView>
   );
 }
@@ -126,48 +167,21 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZES.xs,
     fontWeight: '600',
   },
+  inlineError: {
+    backgroundColor: COLORS.surface,
+    borderColor: COLORS.danger,
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
+    padding: SPACING.sm,
+  },
+  inlineErrorText: {
+    color: COLORS.danger,
+    fontSize: FONT_SIZES.xs,
+  },
   sectionTitle: {
     color: COLORS.textPrimary,
     fontSize: FONT_SIZES.lg,
     fontWeight: '700',
-    marginTop: SPACING.xs,
-  },
-  gameCard: {
-    backgroundColor: COLORS.surface,
-    borderColor: COLORS.border,
-    borderWidth: 1,
-    borderRadius: RADIUS.md,
-    padding: SPACING.md,
-    gap: SPACING.xs,
-  },
-  gameCardPressed: {
-    opacity: 0.85,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: SPACING.sm,
-  },
-  gameTitle: {
-    flex: 1,
-    color: COLORS.textPrimary,
-    fontSize: FONT_SIZES.md,
-    fontWeight: '700',
-  },
-  rating: {
-    color: COLORS.warning,
-    fontSize: FONT_SIZES.sm,
-    fontWeight: '700',
-  },
-  meta: {
-    color: COLORS.textSecondary,
-    fontSize: FONT_SIZES.sm,
-  },
-  cardHint: {
-    color: COLORS.primary,
-    fontSize: FONT_SIZES.xs,
-    fontWeight: '600',
     marginTop: SPACING.xs,
   },
 });

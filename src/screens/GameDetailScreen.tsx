@@ -1,5 +1,12 @@
-import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Image,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   COLORS,
@@ -8,8 +15,10 @@ import {
   RADIUS,
   SPACING,
 } from '../constants/theme';
-import { PREVIEW_GAMES } from '../constants/mockPreview';
+import { fetchGameDetail } from '../services/api';
+import { ErrorView, LoadingView } from '../components/StateView';
 import { SprintPlaceholderCard } from '../components/SprintPlaceholderCard';
+import type { GameDetail } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 
 type GameDetailScreenProps = NativeStackScreenProps<
@@ -19,36 +28,123 @@ type GameDetailScreenProps = NativeStackScreenProps<
 
 export default function GameDetailScreen({ route }: GameDetailScreenProps) {
   const { gameId, gameName } = route.params;
-  const preview = PREVIEW_GAMES.find((item) => item.id === gameId);
+  const [game, setGame] = useState<GameDetail | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const loadDetail = useCallback(
+    async (isPullRefresh = false) => {
+      if (isPullRefresh) {
+        setIsRefreshing(true);
+      } else {
+        setIsLoading(true);
+      }
+      setErrorMessage(null);
+
+      try {
+        const detail = await fetchGameDetail(gameId);
+        setGame(detail);
+      } catch (error) {
+        const message =
+          error instanceof Error
+            ? error.message
+            : 'Oyun detayları alınırken beklenmeyen bir hata oluştu.';
+        setErrorMessage(message);
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
+    },
+    [gameId]
+  );
+
+  useEffect(() => {
+    void loadDetail();
+  }, [loadDetail]);
+
+  if (isLoading && !game) {
+    return (
+      <View style={styles.container}>
+        <LoadingView message="Oyun detayları yükleniyor..." />
+      </View>
+    );
+  }
+
+  if (errorMessage && !game) {
+    return (
+      <View style={styles.container}>
+        <ErrorView
+          title="Oyun Detayı Yüklenemedi"
+          message={errorMessage}
+          onRetry={() => void loadDetail()}
+        />
+      </View>
+    );
+  }
+
+  const genresText = game?.genres.map((item) => item.name).join(' • ') ?? '';
+  const platformsText =
+    game?.platforms?.map((item) => item.platform.name).join(', ') ?? '';
 
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
+      refreshControl={
+        <RefreshControl
+          refreshing={isRefreshing}
+          onRefresh={() => void loadDetail(true)}
+          tintColor={COLORS.primary}
+          colors={[COLORS.primary]}
+        />
+      }
     >
+      {game?.background_image ? (
+        <Image
+          source={{ uri: game.background_image }}
+          style={styles.coverImage}
+          resizeMode="cover"
+        />
+      ) : null}
+
       <View style={styles.heroCard}>
-        <Text style={styles.title}>{gameName}</Text>
+        <Text style={styles.title}>{game?.name ?? gameName}</Text>
         <Text style={styles.meta}>
-          RAWG ID: #{gameId}
-          {preview ? ` • ${preview.year} • ${preview.genre}` : ''}
+          {game?.released ? `Çıkış: ${game.released}` : 'Çıkış tarihi yok'}
+          {genresText ? ` • ${genresText}` : ''}
         </Text>
-        {preview ? (
-          <Text style={styles.rating}>Genel Puan: ★ {preview.rating}</Text>
+
+        {game?.rating !== null && game?.rating !== undefined && game.rating > 0 ? (
+          <Text style={styles.rating}>
+            Genel Puan: ★ {game.rating.toFixed(1)}
+            {game.metacritic ? `  •  Metacritic: ${game.metacritic}` : ''}
+          </Text>
+        ) : null}
+
+        {platformsText ? (
+          <Text style={styles.infoLine}>Platform: {platformsText}</Text>
+        ) : null}
+
+        {game?.developer ? (
+          <Text style={styles.infoLine}>
+            Geliştirici: {game.developer}
+            {game.publisher ? ` • Yayıncı: ${game.publisher}` : ''}
+          </Text>
         ) : null}
       </View>
 
       <View style={styles.summaryCard}>
-        <Text style={styles.sectionTitle}>Oyun Özeti</Text>
+        <Text style={styles.sectionTitle}>Oyun Hakkında</Text>
         <Text style={styles.summaryText}>
-          {preview?.summary ??
-            'Hafta 10 itibarıyla bu alan RAWG API detay uç noktasından doldurulacaktır.'}
+          {game?.description_raw || 'Bu oyun için açıklama bulunamadı.'}
         </Text>
       </View>
 
       <SprintPlaceholderCard
-        badge="Hafta 9 & 12 Hedefi"
-        title="Puanlama, Yorum Formu ve Firestore Kaydı"
-        description="Hafta 9'da doğrulamalı kişisel yorum/puanlama formu eklenecek, Hafta 12'de bu kayıtlar kullanıcının Firestore koleksiyonuna yazılacaktır."
+        badge="Hafta 12 Hedefi"
+        title="Kütüphaneye Ekleme & Firestore Kaydı"
+        description="Hafta 12 atölyesinde bu ekrandan oyunu Oynanacak, Devam Ediyor veya Bitti listene ekleyip puan ve yorumunu Firestore veritabanına kaydedebileceksin."
       />
     </ScrollView>
   );
@@ -62,6 +158,12 @@ const styles = StyleSheet.create({
   content: {
     padding: SPACING.md,
     gap: SPACING.md,
+  },
+  coverImage: {
+    width: '100%',
+    height: 210,
+    borderRadius: RADIUS.lg,
+    backgroundColor: COLORS.surfaceElevated,
   },
   heroCard: {
     backgroundColor: COLORS.surface,
@@ -84,6 +186,11 @@ const styles = StyleSheet.create({
     color: COLORS.warning,
     fontSize: FONT_SIZES.md,
     fontWeight: '700',
+  },
+  infoLine: {
+    color: COLORS.accent,
+    fontSize: FONT_SIZES.xs,
+    fontWeight: '600',
   },
   summaryCard: {
     backgroundColor: COLORS.surface,

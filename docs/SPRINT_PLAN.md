@@ -30,13 +30,13 @@
 
 ---
 
-## Hafta 10 (Atölye 2): Asenkron Programlama (REST API)
-**Zorunlu Hedef:** Harici REST API'den (`RAWG`) `fetch`/`axios` ile veri çekme, yükleniyor ve hata durumları (6 puan).
-- [ ] `.env` dosyasına `EXPO_PUBLIC_RAWG_API_KEY` anahtarının eklenmesi
-- [ ] `src/services/api.ts` içine popüler, yeni çıkan ve detay oyun istekleri (`fetchPopularGames`, `fetchGameDetail`)
-- [ ] `HomeScreen` ve `GameDetailScreen` ekranlarında canlı API verisi, `ActivityIndicator` yükleniyor ve hata + "Tekrar Dene" ekranı
-- [ ] **Bonus (+1):** `RefreshControl` ile aşağı çekerek yenileme (pull-to-refresh)
-- **Örnek Commit:** `H10: RAWG REST API entegrasyonu, yukleniyor ve hata durumlari eklendi`
+## Hafta 10 (Atölye 2): Asenkron Programlama (REST API) — *Tamamlandı*
+**Zorunlu Hedef:** Harici REST API'den (`RAWG` / `FreeToGame`) `fetch` ile veri çekme, yükleniyor ve hata durumları (6 puan).
+- [x] `src/services/api.ts` içine popüler oyun listesi (`fetchPopularGames`) ve detay (`fetchGameDetail`) asenkron servisleri (RAWG anahtarı varsa RAWG, yoksa anahtarsız FreeToGame Public REST API desteği)
+- [x] `src/components/GameCard.tsx` ve `src/components/StateView.tsx` (`LoadingView` + `ErrorView` / Tekrar Dene) bileşenleri
+- [x] `HomeScreen` ve `GameDetailScreen` ekranlarında canlı API verisi, `ActivityIndicator` yükleniyor ve hata + "Tekrar Dene" ekranı
+- [x] **Bonus (+1):** `RefreshControl` ile aşağı çekerek yenileme (pull-to-refresh)
+- **Örnek Commit:** `H10: Harici REST API entegrasyonu, yukleniyor/hata durumlari ve pull-to-refresh eklendi`
 
 ---
 

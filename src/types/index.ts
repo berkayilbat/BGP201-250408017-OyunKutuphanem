@@ -3,6 +3,11 @@
  */
 export type LibraryStatus = 'plan_to_play' | 'playing' | 'completed';
 
+/**
+ * Aktif veri kaynağı bilgisi (RAWG anahtarı varsa RAWG, yoksa anahtarsız FreeToGame API).
+ */
+export type ApiSource = 'RAWG' | 'FreeToGame';
+
 export interface AuthUser {
   uid: string;
   email: string;
@@ -24,7 +29,7 @@ export interface PlatformInfo {
 }
 
 /**
- * RAWG API'den dönen temel oyun verisi modeli (Hafta 10'da aktif kullanılacak).
+ * Harici REST API'den çekilen oyun özet modeli (Hafta 10).
  */
 export interface GameSummary {
   id: number;
@@ -32,20 +37,57 @@ export interface GameSummary {
   name: string;
   released: string | null;
   background_image: string | null;
-  rating: number;
+  rating: number | null;
   ratings_count: number;
   metacritic: number | null;
   genres: Genre[];
   platforms?: PlatformInfo[];
+  shortDescription?: string;
 }
 
 /**
- * RAWG API oyun detay modeli.
+ * Harici REST API'den çekilen oyun detay modeli (Hafta 10).
  */
 export interface GameDetail extends GameSummary {
   description_raw: string;
   playtime: number;
   website?: string;
+  publisher?: string;
+  developer?: string;
+}
+
+/**
+ * RAWG API /games yanıt formatı.
+ */
+export interface RawgGamesResponse {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: GameSummary[];
+}
+
+/**
+ * FreeToGame Public REST API (/api/games) yanıt öğesi.
+ */
+export interface FreeToGameItem {
+  id: number;
+  title: string;
+  thumbnail: string;
+  short_description: string;
+  game_url: string;
+  genre: string;
+  platform: string;
+  publisher: string;
+  developer: string;
+  release_date: string;
+}
+
+/**
+ * FreeToGame Public REST API (/api/game?id=...) detay yanıtı.
+ */
+export interface FreeToGameDetail extends FreeToGameItem {
+  description: string;
+  status: string;
 }
 
 /**
