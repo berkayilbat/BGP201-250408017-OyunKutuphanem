@@ -188,6 +188,70 @@ export async function fetchTopMetacriticGames(
 }
 
 /**
+ * Arama metnine ve isteğe bağlı minimum Metacritic puanına göre oyun arar (Hafta 11).
+ */
+export async function searchGames(
+  query: string,
+  minMetacritic?: number
+): Promise<GameSummary[]> {
+  const trimmedQuery = query.trim();
+
+  if (!trimmedQuery) {
+    const topGames = await fetchTopMetacriticGames(40);
+    if (minMetacritic) {
+      return topGames.filter(
+        (game) => (game.metacritic ?? 0) >= minMetacritic
+      );
+    }
+    return topGames;
+  }
+
+  if (isRawgApiConfigured()) {
+    const url = buildRawgUrl('/games', {
+      search: trimmedQuery,
+      ordering: '-metacritic',
+      metacritic: minMetacritic ? `${minMetacritic},100` : undefined,
+      page_size: 30,
+    });
+    const data = await fetchJson<RawgGamesResponse>(url);
+    data.results.forEach((game) => gameSummaryCache.set(game.id, game));
+    return data.results;
+  }
+
+  const params = new URLSearchParams({
+    storeID: '1',
+    title: trimmedQuery,
+    sortBy: 'Metacritic',
+    pageSize: '40',
+  });
+
+  if (minMetacritic) {
+    params.append('metacritic', String(minMetacritic));
+  }
+
+  const url = `${CHEAPSHARK_BASE_URL}/deals?${params.toString()}`;
+  const deals = await fetchJson<CheapSharkDealItem[]>(url, true);
+
+  const seenIds = new Set<number>();
+  const results: GameSummary[] = [];
+
+  for (const deal of deals) {
+    const mapped = mapCheapSharkDealToSummary(deal);
+    if (seenIds.has(mapped.id)) {
+      continue;
+    }
+    if (minMetacritic && (mapped.metacritic ?? 0) < minMetacritic) {
+      continue;
+    }
+    seenIds.add(mapped.id);
+    gameSummaryCache.set(mapped.id, mapped);
+    results.push(mapped);
+  }
+
+  return results;
+}
+
+/**
  * Seçilen oyunun detaylı bilgilerini asenkron olarak çeker.
  */
 export async function fetchGameDetail(gameId: number): Promise<GameDetail> {

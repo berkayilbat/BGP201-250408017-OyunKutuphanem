@@ -40,13 +40,13 @@
 
 ---
 
-## Hafta 11 (Atölye 3): Dinamik Listeler, Arama ve Filtreleme
+## Hafta 11 (Atölye 3): Dinamik Listeler, Arama ve Filtreleme — *Tamamlandı*
 **Zorunlu Hedef:** `FlatList` / `SectionList` ile dinamik liste, arama veya filtreleme (4 puan).
-- [ ] `src/hooks/useDebounce.ts` hook'u ile arama çubuğu optimizasyonu (~400 ms)
-- [ ] `SearchScreen` ekranında `FlatList` ile canlı oyun arama, sayfalama (pagination) ve tür filtreleme
-- [ ] Boş sonuç (Empty State) görünümü
-- [ ] **Bonus (+1):** `LibraryScreen` ekranında `SectionList` ile oyunları duruma göre (*Oynanacak*, *Devam Ediyor*, *Bitti*) gruplama
-- **Örnek Commit:** `H11: FlatList dinamik arama, debounce ve SectionList kutuphane eklendi`
+- [x] `src/hooks/useDebounce.ts` hook'u ile arama çubuğu optimizasyonu (400 ms)
+- [x] `SearchScreen` ekranında `FlatList` ile canlı oyun arama ve Metacritic puan filtreleme (`Tümü`, `MC 90+`, `MC 85+`, `MC 80+`)
+- [x] `EmptyView` boş sonuç (Empty State) görünümü
+- [x] **Bonus (+1):** `LibraryScreen` ekranında `SectionList` ile oyunları duruma göre (*Devam Ediyor*, *Oynanacak*, *Bitti*) gruplama ve kütüphane içi arama/filtreleme
+- **Örnek Commit:** `H11: FlatList dinamik arama, debounce, filtreleme ve SectionList kutuphane eklendi`
 
 ---
 

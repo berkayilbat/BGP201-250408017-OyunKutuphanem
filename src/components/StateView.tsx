@@ -66,6 +66,28 @@ export function ErrorView({
   );
 }
 
+export interface EmptyViewProps {
+  title: string;
+  message: string;
+  iconName?: keyof typeof Ionicons.glyphMap;
+}
+
+export function EmptyView({
+  title,
+  message,
+  iconName = 'search-outline',
+}: EmptyViewProps) {
+  return (
+    <View style={styles.centerContainer}>
+      <View style={styles.errorCard}>
+        <Ionicons name={iconName} size={38} color={COLORS.textMuted} />
+        <Text style={styles.errorTitle}>{title}</Text>
+        <Text style={styles.errorMessage}>{message}</Text>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   centerContainer: {
     flex: 1,
