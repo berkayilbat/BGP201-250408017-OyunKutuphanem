@@ -1,5 +1,9 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import type { ComponentRef } from 'react';
 import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -27,13 +31,17 @@ type RegisterScreenProps = NativeStackScreenProps<
 >;
 
 export default function RegisterScreen({ navigation }: RegisterScreenProps) {
-  const { registerDemo } = useAuth();
+  const { register, isFirebaseReady } = useAuth();
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errorText, setErrorText] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleRegister = () => {
+  const emailInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const passwordInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+
+  const handleRegister = async () => {
     const nameCheck = validateDisplayName(displayName);
     if (!nameCheck.isValid) {
       setErrorText(nameCheck.errorMessage);
@@ -53,14 +61,29 @@ export default function RegisterScreen({ navigation }: RegisterScreenProps) {
     }
 
     setErrorText(null);
-    registerDemo(displayName, email);
+    setIsSubmitting(true);
+
+    try {
+      await register(displayName, email, password);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Kayıt oluşturulamadı.';
+      setErrorText(message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
       <Text style={styles.title}>Hesap Oluştur</Text>
       <Text style={styles.subtitle}>
-        Hafta 12'de Firebase Authentication ile buluta bağlanacaktır.
+        {isFirebaseReady
+          ? 'Firebase Authentication ile hesabını oluştur ve arşivini kaydet.'
+          : 'Demo modunda kayıt ol; .env eklendiğinde Firebase ile senkronize olur.'}
       </Text>
 
       <View style={styles.form}>
@@ -71,10 +94,13 @@ export default function RegisterScreen({ navigation }: RegisterScreenProps) {
           onChangeText={setDisplayName}
           placeholder="Adınız Soyadınız"
           placeholderTextColor={COLORS.textMuted}
+          returnKeyType="next"
+          onSubmitEditing={() => emailInputRef.current?.focus()}
         />
 
         <Text style={styles.label}>E-posta</Text>
         <TextInput
+          ref={emailInputRef}
           style={styles.input}
           value={email}
           onChangeText={setEmail}
@@ -82,22 +108,38 @@ export default function RegisterScreen({ navigation }: RegisterScreenProps) {
           placeholderTextColor={COLORS.textMuted}
           autoCapitalize="none"
           keyboardType="email-address"
+          returnKeyType="next"
+          onSubmitEditing={() => passwordInputRef.current?.focus()}
         />
 
         <Text style={styles.label}>Şifre</Text>
         <TextInput
+          ref={passwordInputRef}
           style={styles.input}
           value={password}
           onChangeText={setPassword}
           placeholder="En az 6 karakter"
           placeholderTextColor={COLORS.textMuted}
           secureTextEntry
+          returnKeyType="done"
+          onSubmitEditing={() => void handleRegister()}
         />
 
         {errorText ? <Text style={styles.errorText}>{errorText}</Text> : null}
 
-        <Pressable style={styles.primaryButton} onPress={handleRegister}>
-          <Text style={styles.primaryButtonText}>Kayıt Ol</Text>
+        <Pressable
+          style={[
+            styles.primaryButton,
+            isSubmitting && styles.primaryButtonDisabled,
+          ]}
+          disabled={isSubmitting}
+          onPress={() => void handleRegister()}
+        >
+          {isSubmitting ? (
+            <ActivityIndicator color={COLORS.textPrimary} />
+          ) : (
+            <Text style={styles.primaryButtonText}>Kayıt Ol</Text>
+          )}
         </Pressable>
 
         <Pressable
@@ -107,7 +149,7 @@ export default function RegisterScreen({ navigation }: RegisterScreenProps) {
           <Text style={styles.linkText}>Zaten hesabın var mı? Giriş Yap</Text>
         </Pressable>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -158,6 +200,9 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.md,
     alignItems: 'center',
     marginTop: SPACING.sm,
+  },
+  primaryButtonDisabled: {
+    opacity: 0.7,
   },
   primaryButtonText: {
     color: COLORS.textPrimary,

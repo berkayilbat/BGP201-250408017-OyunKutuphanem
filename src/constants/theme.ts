@@ -12,6 +12,7 @@ export const COLORS = {
   textPrimary: '#F8FAFC',
   textSecondary: '#94A3B8',
   textMuted: '#64748B',
+  overlay: 'rgba(0, 0, 0, 0.68)',
 } as const;
 
 export const FONT_SIZES = {

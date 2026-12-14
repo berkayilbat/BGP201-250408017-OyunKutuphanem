@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   COLORS,
@@ -8,16 +8,46 @@ import {
   RADIUS,
   SPACING,
 } from '../constants/theme';
-import type { UserLibraryItem } from '../types';
+import type { LibraryStatus, UserLibraryItem } from '../types';
 
 export interface LibraryItemCardProps {
   item: UserLibraryItem;
   onPress: (item: UserLibraryItem) => void;
+  onToggleFavorite: (item: UserLibraryItem) => void;
+  onChangeStatus: (item: UserLibraryItem, nextStatus: LibraryStatus) => void;
+  onDelete: (item: UserLibraryItem) => void;
 }
 
-export function LibraryItemCard({ item, onPress }: LibraryItemCardProps) {
-  const year = item.released ? item.released.slice(0, 4) : 'Tarih yok';
+const STATUS_BUTTONS: Array<{ key: LibraryStatus; label: string }> = [
+  { key: 'plan_to_play', label: 'Oynanacak' },
+  { key: 'playing', label: 'Devam' },
+  { key: 'completed', label: 'Bitti' },
+];
+
+export function LibraryItemCard({
+  item,
+  onPress,
+  onToggleFavorite,
+  onChangeStatus,
+  onDelete,
+}: LibraryItemCardProps) {
+  const year = item.released ? item.released.slice(0, 4) : 'Yeni Kayıt';
   const genresText = item.genres.join(' • ');
+
+  const confirmRemove = () => {
+    Alert.alert(
+      'Kütüphaneden Çıkar',
+      `"${item.name}" kütüphanenden silinsin mi?`,
+      [
+        { text: 'İptal', style: 'cancel' },
+        {
+          text: 'Sil',
+          style: 'destructive',
+          onPress: () => onDelete(item),
+        },
+      ]
+    );
+  };
 
   return (
     <Pressable
@@ -34,9 +64,25 @@ export function LibraryItemCard({ item, onPress }: LibraryItemCardProps) {
               <Text style={styles.ratingText}>★ {item.personalRating}/5</Text>
             </View>
           ) : null}
-          {item.isFavorite ? (
-            <Ionicons name="heart" size={18} color={COLORS.danger} />
-          ) : null}
+
+          <Pressable
+            hitSlop={8}
+            onPress={() => onToggleFavorite(item)}
+          >
+            <Ionicons
+              name={item.isFavorite ? 'heart' : 'heart-outline'}
+              size={20}
+              color={item.isFavorite ? COLORS.danger : COLORS.textMuted}
+            />
+          </Pressable>
+
+          <Pressable hitSlop={8} onPress={confirmRemove}>
+            <Ionicons
+              name="trash-outline"
+              size={19}
+              color={COLORS.danger}
+            />
+          </Pressable>
         </View>
       </View>
 
@@ -50,6 +96,32 @@ export function LibraryItemCard({ item, onPress }: LibraryItemCardProps) {
           "{item.personalNote}"
         </Text>
       ) : null}
+
+      <View style={styles.quickStatusRow}>
+        {STATUS_BUTTONS.map((btn) => {
+          const active = item.status === btn.key;
+          return (
+            <Pressable
+              key={btn.key}
+              style={[styles.statusChip, active && styles.statusChipActive]}
+              onPress={() => {
+                if (!active) {
+                  onChangeStatus(item, btn.key);
+                }
+              }}
+            >
+              <Text
+                style={[
+                  styles.statusChipText,
+                  active && styles.statusChipTextActive,
+                ]}
+              >
+                {btn.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
     </Pressable>
   );
 }
@@ -64,7 +136,7 @@ const styles = StyleSheet.create({
     gap: SPACING.xs,
   },
   cardPressed: {
-    opacity: 0.85,
+    opacity: 0.9,
   },
   headerRow: {
     flexDirection: 'row',
@@ -104,5 +176,30 @@ const styles = StyleSheet.create({
     lineHeight: LINE_HEIGHTS.sm,
     fontStyle: 'italic',
     marginTop: SPACING.xs,
+  },
+  quickStatusRow: {
+    flexDirection: 'row',
+    gap: SPACING.xs,
+    marginTop: SPACING.sm,
+  },
+  statusChip: {
+    backgroundColor: COLORS.surfaceElevated,
+    borderColor: COLORS.border,
+    borderWidth: 1,
+    borderRadius: RADIUS.full,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
+  },
+  statusChipActive: {
+    backgroundColor: COLORS.primarySoft,
+    borderColor: COLORS.primary,
+  },
+  statusChipText: {
+    color: COLORS.textMuted,
+    fontSize: FONT_SIZES.xs,
+    fontWeight: '600',
+  },
+  statusChipTextActive: {
+    color: COLORS.primary,
   },
 });

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Alert,
   Image,
   RefreshControl,
   ScrollView,
@@ -16,9 +17,17 @@ import {
   SPACING,
 } from '../constants/theme';
 import { fetchGameDetail } from '../services/api';
+import {
+  addLibraryItem,
+  deleteLibraryItem,
+  fetchLibraryItemByGameId,
+  updateLibraryItem,
+} from '../services/libraryService';
+import { useAuth } from '../hooks/useAuth';
 import { ErrorView, LoadingView } from '../components/StateView';
-import { SprintPlaceholderCard } from '../components/SprintPlaceholderCard';
-import type { GameDetail } from '../types';
+import { LibraryReviewForm } from '../components/LibraryReviewForm';
+import type { LibraryFormValues } from '../components/LibraryReviewForm';
+import type { GameDetail, UserLibraryItem } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 
 type GameDetailScreenProps = NativeStackScreenProps<
@@ -28,9 +37,13 @@ type GameDetailScreenProps = NativeStackScreenProps<
 
 export default function GameDetailScreen({ route }: GameDetailScreenProps) {
   const { gameId, gameName } = route.params;
+  const { user } = useAuth();
+
   const [game, setGame] = useState<GameDetail | null>(null);
+  const [libraryItem, setLibraryItem] = useState<UserLibraryItem | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const loadDetail = useCallback(
@@ -43,8 +56,34 @@ export default function GameDetailScreen({ route }: GameDetailScreenProps) {
       setErrorMessage(null);
 
       try {
-        const detail = await fetchGameDetail(gameId);
-        setGame(detail);
+        const existing = user
+          ? await fetchLibraryItemByGameId(user.uid, gameId)
+          : null;
+
+        if (gameId <= 0) {
+          setGame({
+            id: gameId,
+            slug: (existing?.name ?? gameName).toLowerCase(),
+            name: existing?.name ?? gameName,
+            released: existing?.released ?? null,
+            background_image: existing?.backgroundImage ?? null,
+            rating: null,
+            ratings_count: 0,
+            metacritic: null,
+            genres: (existing?.genres ?? []).map((g, idx) => ({
+              id: idx,
+              name: g,
+              slug: g.toLowerCase(),
+            })),
+            description_raw:
+              'Bu oyun kütüphanene manuel olarak eklendi. Yukarıdaki alandan puanını, durumunu veya kişisel notunu güncelleyebilirsin.',
+            playtime: 0,
+          });
+        } else {
+          const detail = await fetchGameDetail(gameId);
+          setGame(detail);
+        }
+        setLibraryItem(existing);
       } catch (error) {
         const message =
           error instanceof Error
@@ -56,12 +95,64 @@ export default function GameDetailScreen({ route }: GameDetailScreenProps) {
         setIsRefreshing(false);
       }
     },
-    [gameId]
+    [gameId, user]
   );
 
   useEffect(() => {
     void loadDetail();
   }, [loadDetail]);
+
+  const handleSaveLibraryItem = async (values: LibraryFormValues) => {
+    if (!user) {
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      if (libraryItem?.id) {
+        await updateLibraryItem(libraryItem.id, values, user.uid);
+        setLibraryItem({ ...libraryItem, ...values });
+        Alert.alert('Güncellendi', 'Kütüphane kaydın başarıyla güncellendi.');
+      } else {
+        const created = await addLibraryItem({
+          uid: user.uid,
+          gameId,
+          name: game?.name ?? gameName,
+          backgroundImage: game?.background_image ?? null,
+          released: game?.released ?? null,
+          genres: game?.genres.map((item) => item.name) ?? [],
+          ...values,
+        });
+        setLibraryItem(created);
+        Alert.alert('Kaydedildi', 'Oyun kişisel kütüphanene eklendi.');
+      }
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Kayıt sırasında hata oluştu.';
+      Alert.alert('Hata', message);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDeleteLibraryItem = async () => {
+    if (!libraryItem?.id) {
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      await deleteLibraryItem(libraryItem.id, user?.uid);
+      setLibraryItem(null);
+      Alert.alert('Silindi', 'Oyun kütüphanenden kaldırıldı.');
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Silme sırasında hata oluştu.';
+      Alert.alert('Hata', message);
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   if (isLoading && !game) {
     return (
@@ -132,14 +223,14 @@ export default function GameDetailScreen({ route }: GameDetailScreenProps) {
         {platformsText ? (
           <Text style={styles.infoLine}>Platform: {platformsText}</Text>
         ) : null}
-
-        {game?.developer ? (
-          <Text style={styles.infoLine}>
-            Geliştirici: {game.developer}
-            {game.publisher ? ` • Yayıncı: ${game.publisher}` : ''}
-          </Text>
-        ) : null}
       </View>
+
+      <LibraryReviewForm
+        existingItem={libraryItem}
+        isSaving={isSaving}
+        onSave={handleSaveLibraryItem}
+        onDelete={handleDeleteLibraryItem}
+      />
 
       <View style={styles.summaryCard}>
         <Text style={styles.sectionTitle}>Oyun Bilgileri</Text>
@@ -147,25 +238,13 @@ export default function GameDetailScreen({ route }: GameDetailScreenProps) {
           {game?.description_raw || 'Bu oyun için açıklama bulunamadı.'}
         </Text>
       </View>
-
-      <SprintPlaceholderCard
-        badge="Hafta 12 Hedefi"
-        title="Kütüphaneye Ekleme & Firestore Kaydı"
-        description="Hafta 12 atölyesinde bu ekrandan oyunu Oynanacak, Devam Ediyor veya Bitti listene ekleyip puan ve yorumunu Firestore veritabanına kaydedebileceksin."
-      />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  content: {
-    padding: SPACING.md,
-    gap: SPACING.md,
-  },
+  container: { flex: 1, backgroundColor: COLORS.background },
+  content: { padding: SPACING.md, gap: SPACING.md },
   coverImage: {
     width: '100%',
     height: 190,
@@ -186,37 +265,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: SPACING.sm,
   },
-  title: {
-    flex: 1,
-    color: COLORS.textPrimary,
-    fontSize: FONT_SIZES.xl,
-    fontWeight: '800',
-  },
+  title: { flex: 1, color: COLORS.textPrimary, fontSize: FONT_SIZES.xl, fontWeight: '800' },
   metacriticBadge: {
     backgroundColor: COLORS.success,
     borderRadius: RADIUS.sm,
     paddingHorizontal: SPACING.sm,
     paddingVertical: SPACING.xs,
   },
-  metacriticText: {
-    color: COLORS.background,
-    fontSize: FONT_SIZES.sm,
-    fontWeight: '800',
-  },
-  meta: {
-    color: COLORS.textSecondary,
-    fontSize: FONT_SIZES.sm,
-  },
-  rating: {
-    color: COLORS.warning,
-    fontSize: FONT_SIZES.md,
-    fontWeight: '700',
-  },
-  infoLine: {
-    color: COLORS.accent,
-    fontSize: FONT_SIZES.xs,
-    fontWeight: '600',
-  },
+  metacriticText: { color: COLORS.background, fontSize: FONT_SIZES.sm, fontWeight: '800' },
+  meta: { color: COLORS.textSecondary, fontSize: FONT_SIZES.sm },
+  rating: { color: COLORS.warning, fontSize: FONT_SIZES.md, fontWeight: '700' },
+  infoLine: { color: COLORS.accent, fontSize: FONT_SIZES.xs, fontWeight: '600' },
   summaryCard: {
     backgroundColor: COLORS.surface,
     borderColor: COLORS.border,
@@ -225,14 +284,6 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     gap: SPACING.sm,
   },
-  sectionTitle: {
-    color: COLORS.textPrimary,
-    fontSize: FONT_SIZES.md,
-    fontWeight: '700',
-  },
-  summaryText: {
-    color: COLORS.textSecondary,
-    fontSize: FONT_SIZES.sm,
-    lineHeight: LINE_HEIGHTS.md,
-  },
+  sectionTitle: { color: COLORS.textPrimary, fontSize: FONT_SIZES.md, fontWeight: '700' },
+  summaryText: { color: COLORS.textSecondary, fontSize: FONT_SIZES.sm, lineHeight: LINE_HEIGHTS.md },
 });

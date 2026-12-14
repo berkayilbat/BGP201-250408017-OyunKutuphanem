@@ -50,13 +50,14 @@
 
 ---
 
-## Hafta 12 (Atölye 4): Firebase (Authentication + Firestore)
+## Hafta 12 (Atölye 4): Firebase (Authentication + Firestore) — *Tamamlandı*
 **Zorunlu Hedef:** Firebase ile gerçek kayıt/giriş (6 puan) ve Firestore'da ekleme-listeleme-güncelleme-silme (6 puan).
-- [ ] `firebase` JS SDK kurulumu ve `src/services/firebase.ts` yapılandırması (`.env` üzerinden)
-- [ ] `AuthContext` içine Firebase Authentication (`signInWithEmailAndPassword`, `createUserWithEmailAndPassword`, `onAuthStateChanged`, `signOut`) bağlanması
-- [ ] `src/services/libraryService.ts` ile Firestore `libraries` koleksiyonunda CRUD işlemleri (Ekleme, Listeleme, Puan/Not/Durum Güncelleme, Silme)
-- [ ] **Bonus (+1):** Güncelleme, silme ve oturumdan çıkış akışlarının tamamlanması
-- **Örnek Commit:** `H12: Firebase Auth ve Firestore kutuphane CRUD islemleri eklendi`
+- [x] `firebase` JS SDK kurulumu ve `src/services/firebase.ts` yapılandırması (`.env` üzerinden)
+- [x] `AuthContext` içine Firebase Authentication (`signInWithEmailAndPassword`, `createUserWithEmailAndPassword`, `updateProfile`, `onAuthStateChanged`, `signOut`) bağlanması
+- [x] `src/services/libraryService.ts` ile Firestore `libraries` koleksiyonunda CRUD işlemleri (Ekleme, Listeleme, Puan/Not/Durum Güncelleme, Silme)
+- [x] `LibraryReviewForm` ile `GameDetailScreen`, `LibraryScreen` ve `ProfileScreen` ekranlarının Firestore verisine bağlanması
+- [x] **Bonus (+1):** Güncelleme (`updateDoc`), silme (`deleteDoc`) ve oturumdan çıkış (`signOut`) akışlarının tamamlanması
+- **Örnek Commit:** `H12: Firebase Authentication ve Firestore kutuphane CRUD islemleri eklendi`
 
 ---
 

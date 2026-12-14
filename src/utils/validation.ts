@@ -43,3 +43,30 @@ export function validateDisplayName(name: string): ValidationResult {
   }
   return { isValid: true, errorMessage: null };
 }
+
+export function validateReviewNote(note: string): ValidationResult {
+  if (note.trim().length > 500) {
+    return {
+      isValid: false,
+      errorMessage: 'Kişisel yorum en fazla 500 karakter olabilir.',
+    };
+  }
+  return { isValid: true, errorMessage: null };
+}
+
+export function validateGameTitle(title: string): ValidationResult {
+  const trimmed = title.trim();
+  if (!trimmed) {
+    return {
+      isValid: false,
+      errorMessage: 'Oyun adı boş bırakılamaz.',
+    };
+  }
+  if (trimmed.length < 2) {
+    return {
+      isValid: false,
+      errorMessage: 'Oyun adı en az 2 karakter olmalıdır.',
+    };
+  }
+  return { isValid: true, errorMessage: null };
+}

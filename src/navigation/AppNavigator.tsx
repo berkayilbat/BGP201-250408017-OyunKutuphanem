@@ -1,8 +1,10 @@
 import React from 'react';
+import { StyleSheet, View } from 'react-native';
 import { NavigationContainer, DarkTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { COLORS, FONT_SIZES } from '../constants/theme';
 import { useAuth } from '../hooks/useAuth';
+import { LoadingView } from '../components/StateView';
 import type { RootStackParamList } from './types';
 import TabNavigator from './TabNavigator';
 import GameDetailScreen from '../screens/GameDetailScreen';
@@ -24,7 +26,15 @@ const APP_NAV_THEME = {
 };
 
 export default function AppNavigator() {
-  const { user } = useAuth();
+  const { user, isAuthLoading } = useAuth();
+
+  if (isAuthLoading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <LoadingView message="Oturum kontrol ediliyor..." />
+      </View>
+    );
+  }
 
   return (
     <NavigationContainer theme={APP_NAV_THEME}>
@@ -76,3 +86,10 @@ export default function AppNavigator() {
     </NavigationContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+});
